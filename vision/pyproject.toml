@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sparmetric-vision"
+version = "0.1.0"
+description = "SparMetric vision pipeline: turns session video into per-member metrics."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[project.scripts]
+sparmetric-vision = "sparmetric_vision.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sparmetric_vision"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
