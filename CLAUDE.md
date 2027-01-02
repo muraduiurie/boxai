@@ -1,6 +1,6 @@
 # SparMetric
 
-Product name: **SparMetric** (decided). The repository and Go module are still named `boxai`; do not rename them unless asked.
+**Legio is the brand; SparMetric is internal** (decided). Customers only ever see **Legio** (written LEGIO in the logo), the boxing club in Chișinău. SparMetric is the name of the product behind it and must never appear in anything customer-facing: page text, titles, metadata, emails, SMS, push notifications, app store listings, public API responses or error messages. It is fine in code, package names, infrastructure names and internal docs. The repository and Go module are still named `boxai`; do not rename them unless asked.
 
 A web and mobile platform for a boxing (English boxing) club. Its distinguishing feature is video-based progress reports: training is recorded from several camera angles, the system works out who is who, measures what each member did, and reports their progress against previous sessions. Around that sit the ordinary club functions.
 
@@ -10,7 +10,8 @@ Status: phase A0 (project skeleton) is built; see `docs/implementation-plan.md` 
 
 | Command | What it does |
 |---|---|
-| `make dev` | Starts Postgres and MinIO in Docker, applies migrations, runs the API (`:8080`) and web app (`:5173`) together |
+| `make dev` | Starts Postgres and MinIO in Docker, applies migrations, runs the API (`:8080`), web app (`:5173`) and landing site (`:4321`) together |
+| `make site` | Runs only the landing site (the form needs the API running) |
 | `make up` / `make down` | Start / stop the local containers only |
 | `make migrate` | Apply pending migrations |
 | `make generate` | Regenerate Go server stubs and the TypeScript client from `api/openapi.yaml` |
@@ -27,6 +28,29 @@ How the skeleton is put together:
 - **TypeScript**: npm workspaces (not pnpm). `packages/api-client` wraps `openapi-fetch` with types from `openapi-typescript` and is consumed as source, with no build step. The web app is Vite + React and proxies `/api` to the Go API in development, so there is no CORS configuration.
 - **Health**: `/healthz` is a dependency-free liveness probe; `/api/v1/health` reports dependency status and returns 503 when the database is down (used as the readiness probe).
 - **Deploy**: `Dockerfile` builds one image holding the `api` and `migrate` binaries; `deploy/k8s` holds Kustomize manifests with a staging overlay. Migrations run as an init container. Nothing is deployed to a cluster yet.
+
+## Public landing page (`apps/site`)
+
+The Legio landing page is a separate static site (Astro), not part of the logged-in web app. Its design, copy and acceptance criteria come from the design handover `LEGIO-Landing-Page-Handover.pdf` (repository root); read it before changing the page.
+
+- **Two releases, one primary action.** *Prelaunch* (built): collects a phone number or an email address (the visitor picks one) for one message when sign-ups open. *Live* (not built; depends on scheduling, phase A3): replaces the SMS action with a first-session time picker. Never show both as equal offers.
+- **Languages**: Romanian is the default at `/`, Russian at `/ru/`, with an RO/RU switch in the header corner (owner's decision; the Russian copy in `src/i18n/ru.ts` is a draft that still needs a native speaker's review before publishing). A Romanian page redirects to its Russian twin when the browser's primary language is Russian, unless the visitor has chosen a language with the switch (stored in `localStorage` as `legio.lang`). `PUBLIC_RU_ENABLED=false` builds Romanian only.
+- **Logo**: the yellow chevron from the owner's `logo.jpg`, as `public/media/logo.png` (transparent) beside the LEGIO wordmark, and as the favicon.
+- **Publish switch** (build-time env, default off): `PUBLIC_SITE_PUBLISHED=true` removes the draft banner and the `noindex` tag, to be set only after the owner has approved the copy and every `[bracketed]` placeholder in `src/i18n/ro.ts` is replaced.
+- **Positioning** (owner's decision, overrides the handover's beginner-first strategy): Legio is presented as the club that turns every member into a real fighter, not as a gentle introduction. Copy is direct and challenging, aimed at drive, daring and confidence. Concretely:
+  - No price anywhere on the page.
+  - No reassurance that fighting or sparring can be avoided: nothing like "sparring is optional", "non-contact", "beginners welcome" or "no compulsory sparring". Sparring is named plainly as a stage of training. Do not claim it is compulsory either.
+  - The promises the page makes: a personal level assessment at the first session, a personal progression program for each fighter, and coach feedback at every session for as long as they are a member. The club must actually deliver these.
+  - The "path" section (Fundament → Tehnică → Sparring → Luptător confirmat) explains the route from beginner to confirmed fighter. The stages are a draft to confirm with the coach.
+  - The form states explicitly that the number or address is not used for spam, only for the one opening message.
+- **Hero video**: `public/media/hero.{webm,mp4}` is the owner's promo clip, trimmed to drop its "LEGIA" end card, muted, with a poster image. The script loads and plays it only when the visitor has not asked for reduced motion or reduced data, and shows a pause button while it plays. Text sits over it on a dark scrim (this overrides the handover's "no copy on photos" and "no autoplay" rules, by the owner's choice).
+- **Unconfirmed content stays in brackets.** Contact, deletion period, data controller and the path stages are proposals or unknown. Do not invent them; never publish with bracketed placeholders.
+- **No coach section** (owner's decision): the page does not present the coach by name, portrait or qualification.
+- **Backend** (`internal/landing`): `POST /api/v1/opening-alerts` takes exactly one of `phone` and `email`. A phone number is normalised to E.164 (default region MD). An email is validated (`landing.NormalizeEmail`: syntax, length limits, a dotted domain with a real-looking TLD; no DNS lookup) and stored lower-cased. Both are deduplicated per campaign, and the answer is the same for new and existing contacts. `POST /api/v1/landing-events` increments anonymous daily counters (`landing_view`); `alert_saved` is the row count of `opening_alerts`. Both are unauthenticated and rate-limited per client (`internal/httpserver/ratelimit.go`, in memory, per replica).
+- **No message is sent yet.** Contacts are stored; an SMS provider is chosen when the opening date is known, and the emails go through the `Mailer` (Gmail) once it exists. `opening_alerts.notified_at` is there for the send-once job and the deletion policy.
+- **Page rules from the handover that are easy to break**: success is shown only after the server confirms the save; the form asks for one contact only, a phone number or an email (no name, account or marketing opt-in; owner's decision to add email to the handover's phone-only form); analytics carry no phone numbers, email addresses, names or raw input; no AI features, rankings or reviews on the page; one H1; WCAG 2.2 AA; at most 100 KB compressed initial JavaScript.
+- **Visual direction** (owner's decision, overrides the handover's type spec): bold club-site look modelled on TITLE Boxing Club, UFC Gym and Rumble — condensed uppercase display type (Oswald) for headings and buttons, full-bleed dark panels, accent blocks in the logo's yellow (`#F7D649`, the `--brass` variable; it replaces the handover's brass), a ticker strip, oversized numerals. The rest of the handover's palette, its layout grid, accessibility rules and interaction contract still apply. Headline line-height is deliberately loose so Romanian diacritics (Ț, Ș, Î, Ă) do not collide between lines.
+- **Gotcha**: do not set `trailingSlash: "always"` in `astro.config.mjs`; in dev it answers `/api/...` with a 404 before the proxy to the Go API runs.
 
 ## Product modules
 
@@ -72,7 +96,8 @@ vision/           Python vision worker (ingest, sync, track, pose, identify, fus
 schemas/          JSON schemas for vision stage outputs
 deploy/           Kubernetes manifests (Kustomize)
 scripts/          Development scripts
-apps/web/         React web app
+apps/site/        Public Legio landing page (Astro, static)
+apps/web/         React web app (logged-in)
 apps/mobile/      Expo app
 packages/         Shared TypeScript (API client, types, UI primitives)
 data/             Local videos, stage outputs, models – git-ignored

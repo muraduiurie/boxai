@@ -1,0 +1,168 @@
+---
+import AlertForm from "../../components/AlertForm.astro";
+import { copyFor, localeStaticPaths, type Locale } from "../../i18n";
+import Base from "../../layouts/Base.astro";
+
+export const getStaticPaths = localeStaticPaths;
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copyFor(locale);
+// The ticker repeats its items so the loop has no visible seam.
+const ticker = [...t.marquee, ...t.marquee, ...t.marquee, ...t.marquee];
+---
+
+<Base locale={locale} title={t.meta.title} description={t.meta.description} path="" actionHref="#anunt">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__media" aria-hidden="true">
+      <picture>
+        <source srcset="/media/hero-poster.webp" type="image/webp" />
+        <img src="/media/hero-poster.jpg" alt="" width="1280" height="548" fetchpriority="high" decoding="async" />
+      </picture>
+      <video
+        id="hero-video"
+        muted
+        loop
+        playsinline
+        preload="none"
+        poster="/media/hero-poster.jpg"
+        width="1280"
+        height="548"
+        data-src-webm="/media/hero.webm"
+        data-src-mp4="/media/hero.mp4"></video>
+    </div>
+    <div class="container hero__inner">
+      <p class="eyebrow">
+        {t.hero.status.map((s, i) => <>{i > 0 && <span aria-hidden="true"> / </span>}<span>{s}</span></>)}
+      </p>
+      <h1 id="hero-title">
+        {t.hero.title.map((line, i) => <span class:list={["hero__line", i === 1 && "hero__line--accent"]}>{line} </span>)}
+      </h1>
+      <p class="hero__lead">{t.hero.lead}</p>
+      <div class="hero__action">
+        <a class="button button--large" id="hero-cta" href="#anunt" data-form-link>{t.hero.cta}</a>
+        <p class="hero__note">{t.hero.ctaNote}</p>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="hero__video-toggle"
+      id="hero-video-toggle"
+      hidden
+      aria-pressed="false"
+      data-label-pause={t.hero.video.pause}
+      data-label-play={t.hero.video.play}
+    >
+      <span class="hero__video-icon" aria-hidden="true"></span>
+      <span class="visually-hidden">{t.hero.video.pause}</span>
+    </button>
+  </section>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker__track">
+      {ticker.map((item) => <span class="ticker__item">{item}</span>)}
+    </div>
+  </div>
+
+  <section class="section section--dark manifesto" aria-labelledby="manifesto-title">
+    <div class="container">
+      <p class="section__label"><span>01</span> {t.manifesto.label}</p>
+      <h2 id="manifesto-title">{t.manifesto.title}</h2>
+      <p class="manifesto__lead">{t.manifesto.lead}</p>
+      <ul class="pillars">
+        {
+          t.manifesto.pillars.map((p) => (
+            <li>
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="manifesto__dare">{t.manifesto.dare}</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="first-session-title">
+    <div class="container">
+      <p class="section__label"><span>02</span> {t.sectionLabels.firstSession}</p>
+      <h2 id="first-session-title">{t.firstSession.title}</h2>
+      <ol class="steps">
+        {
+          t.firstSession.steps.map((step, i) => (
+            <li>
+              <span class="steps__number" aria-hidden="true">{i + 1}</span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <ul class="notes">
+        {t.firstSession.notes.map((n) => <li>{n}</li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--dark" aria-labelledby="path-title">
+    <div class="container">
+      <p class="section__label"><span>03</span> {t.sectionLabels.path}</p>
+      <h2 id="path-title">{t.path.title}</h2>
+      <p class="section__lead">{t.path.lead}</p>
+      <ol class="path">
+        {
+          t.path.stages.map((stage, i) => (
+            <li class:list={[i === t.path.stages.length - 1 && "path__final"]}>
+              <span class="path__index" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{stage.name}</h3>
+              <p>{stage.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="path__note">{t.path.note}</p>
+    </div>
+  </section>
+
+  <section class="section section--dark section--form" aria-labelledby="details-title">
+    <div class="container details">
+      <div>
+        <p class="section__label"><span>04</span> {t.sectionLabels.details}</p>
+        <h2 id="details-title">{t.details.title}</h2>
+        <h3>{t.details.undecidedTitle}</h3>
+        <ul class="notes">
+          {t.details.undecided.map((d) => <li>{d}</li>)}
+        </ul>
+        <p>{t.details.undecidedNote}</p>
+      </div>
+      <AlertForm locale={locale} />
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="faq-title">
+    <div class="container container--narrow">
+      <p class="section__label"><span>05</span> {t.sectionLabels.faq}</p>
+      <h2 id="faq-title">{t.faq.title}</h2>
+      <div class="faq">
+        {
+          t.faq.items.map((item) => (
+            <details>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <div class="sticky-action" id="sticky-action" slot="after" hidden>
+    <a class="button" href="#anunt" data-form-link>{t.sticky.cta}</a>
+  </div>
+</Base>
+
+<script>
+  import "../../scripts/landing";
+</script>

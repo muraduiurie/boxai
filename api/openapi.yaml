@@ -24,8 +24,120 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /opening-alerts:
+    post:
+      operationId: createOpeningAlert
+      summary: Ask for one message when sign-ups open
+      description: >
+        Public, unauthenticated. Stores either a normalized phone number (one
+        SMS) or a validated email address (one email) for a single opening
+        notification. Exactly one of `phone` and `email` must be sent. A
+        repeated request for the same contact succeeds with the same response,
+        so the endpoint does not reveal whether it was already registered. It
+        does not reserve a place.
+      tags: [landing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningAlertRequest"
+      responses:
+        "200":
+          description: The request is stored (new or already existing)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningAlert"
+        "422":
+          description: The phone number or email address is not valid, or not exactly one was sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /landing-events:
+    post:
+      operationId: recordLandingEvent
+      summary: Record an anonymous landing page event
+      description: >
+        Public, unauthenticated. Increments a daily counter. Carries no
+        identifiers, names, phone numbers or raw inputs.
+      tags: [landing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LandingEvent"
+      responses:
+        "204":
+          description: Recorded
+        "429":
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
+    Locale:
+      type: string
+      enum: [ro, ru]
+    OpeningAlertRequest:
+      type: object
+      required: [locale]
+      properties:
+        phone:
+          type: string
+          maxLength: 32
+          description: Phone number as typed; spaces and international formats are accepted. Send this or `email`, not both.
+        email:
+          type: string
+          maxLength: 254
+          description: Email address as typed. Send this or `phone`, not both.
+        locale:
+          $ref: "#/components/schemas/Locale"
+        source:
+          type: string
+          maxLength: 64
+          description: Acquisition source (e.g. utm_source), if any.
+    OpeningAlert:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [registered]
+    LandingEvent:
+      type: object
+      required: [event, locale, release]
+      properties:
+        event:
+          type: string
+          enum: [landing_view]
+        locale:
+          $ref: "#/components/schemas/Locale"
+        release:
+          type: string
+          enum: [prelaunch, live]
+        source:
+          type: string
+          maxLength: 64
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [invalid_phone, invalid_email, invalid_contact, rate_limited]
+        message:
+          type: string
     Health:
       type: object
       required: [status, version, checks]

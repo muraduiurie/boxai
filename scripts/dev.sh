@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts local dependencies, applies migrations, then runs the API and the web
-# app together. Ctrl-C stops both; containers keep running (use `make down`).
+# Starts local dependencies, applies migrations, then runs the API, the web app
+# and the public landing site together. Ctrl-C stops both; containers keep running (use `make down`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,4 +24,5 @@ trap cleanup EXIT INT TERM
 
 go run ./cmd/api & pids+=($!)
 npm run dev --workspace @sparmetric/web & pids+=($!)
+npm run dev --workspace @sparmetric/site & pids+=($!)
 wait

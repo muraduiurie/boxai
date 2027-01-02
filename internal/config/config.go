@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -15,6 +16,11 @@ type Config struct {
 	DatabaseURL string
 	// ShutdownTimeout bounds graceful shutdown.
 	ShutdownTimeout time.Duration
+	// ClubSlug identifies the club this deployment serves.
+	ClubSlug string
+	// TrustForwardedFor makes rate limiting read the client address from
+	// X-Forwarded-For. Set only when the API sits behind a trusted proxy.
+	TrustForwardedFor bool
 }
 
 // Load reads configuration from the environment and fails on missing required values.
@@ -23,6 +29,14 @@ func Load() (Config, error) {
 		HTTPAddr:        getenv("HTTP_ADDR", ":8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		ShutdownTimeout: 15 * time.Second,
+		ClubSlug:        getenv("CLUB_SLUG", "legio"),
+	}
+	if v := os.Getenv("TRUST_FORWARDED_FOR"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("TRUST_FORWARDED_FOR: %w", err)
+		}
+		cfg.TrustForwardedFor = b
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")

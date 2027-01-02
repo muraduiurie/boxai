@@ -14,6 +14,7 @@ import (
 	"github.com/muraduiurie/boxai/internal/config"
 	"github.com/muraduiurie/boxai/internal/db"
 	"github.com/muraduiurie/boxai/internal/httpserver"
+	"github.com/muraduiurie/boxai/internal/landing"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -43,8 +44,15 @@ func run(log *slog.Logger) error {
 	defer pool.Close()
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.New(version, pool, log).Handler(),
+		Addr: cfg.HTTPAddr,
+		Handler: httpserver.New(httpserver.Options{
+			Version: version,
+			DB:      pool,
+			Landing: landing.NewService(landing.NewPostgresStore(pool), cfg.ClubSlug),
+			Log:     log,
+			// Public forms: 10 requests per minute per client, bursts of 10.
+			PublicLimiter: httpserver.NewIPLimiter(10, 10, cfg.TrustForwardedFor),
+		}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

@@ -21,10 +21,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/opening-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for one message when sign-ups open
+         * @description Public, unauthenticated. Stores either a normalized phone number (one SMS) or a validated email address (one email) for a single opening notification. Exactly one of `phone` and `email` must be sent. A repeated request for the same contact succeeds with the same response, so the endpoint does not reveal whether it was already registered. It does not reserve a place.
+         */
+        post: operations["createOpeningAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/landing-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record an anonymous landing page event
+         * @description Public, unauthenticated. Increments a daily counter. Carries no identifiers, names, phone numbers or raw inputs.
+         */
+        post: operations["recordLandingEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        Locale: "ro" | "ru";
+        OpeningAlertRequest: {
+            /** @description Phone number as typed; spaces and international formats are accepted. Send this or `email`, not both. */
+            phone?: string;
+            /** @description Email address as typed. Send this or `phone`, not both. */
+            email?: string;
+            locale: components["schemas"]["Locale"];
+            /** @description Acquisition source (e.g. utm_source), if any. */
+            source?: string;
+        };
+        OpeningAlert: {
+            /** @enum {string} */
+            status: "registered";
+        };
+        LandingEvent: {
+            /** @enum {string} */
+            event: "landing_view";
+            locale: components["schemas"]["Locale"];
+            /** @enum {string} */
+            release: "prelaunch" | "live";
+            source?: string;
+        };
+        Error: {
+            /** @enum {string} */
+            code: "invalid_phone" | "invalid_email" | "invalid_contact" | "rate_limited";
+            message: string;
+        };
         Health: {
             /** @enum {string} */
             status: "ok" | "degraded";
@@ -70,6 +138,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    createOpeningAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningAlertRequest"];
+            };
+        };
+        responses: {
+            /** @description The request is stored (new or already existing) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningAlert"];
+                };
+            };
+            /** @description The phone number or email address is not valid, or not exactly one was sent */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordLandingEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandingEvent"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
