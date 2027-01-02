@@ -27,7 +27,8 @@ How the skeleton is put together:
 - **Go**: module `github.com/muraduiurie/boxai`, standard library `net/http` router, `pgx` pool, `goose` migrations embedded in the binary (`migrations/*.sql`, applied by `cmd/migrate`), `oapi-codegen` run through `go tool`. Config comes from environment variables (`internal/config`); `.env` is loaded by the Makefile and `scripts/dev.sh`, not by the binary.
 - **TypeScript**: npm workspaces (not pnpm). `packages/api-client` wraps `openapi-fetch` with types from `openapi-typescript` and is consumed as source, with no build step. The web app is Vite + React and proxies `/api` to the Go API in development, so there is no CORS configuration.
 - **Health**: `/healthz` is a dependency-free liveness probe; `/api/v1/health` reports dependency status and returns 503 when the database is down (used as the readiness probe).
-- **Deploy**: `Dockerfile` builds one image holding the `api` and `migrate` binaries; `deploy/k8s` holds Kustomize manifests with a staging overlay. Migrations run as an init container. Nothing is deployed to a cluster yet.
+- **Deploy** (decided): DigitalOcean Kubernetes (`fra1`), namespace `legio`, one Helm release from `deploy/helm/legio` (Helm, not Kustomize). `Dockerfile` builds the API image (`api` and `migrate` binaries); `apps/site/Dockerfile` builds the landing site served by nginx. Images go to `docker.io/muraduiurie/legio-api` and `legio-site`. Migrations run as a Helm pre-install/pre-upgrade Job. One Ingress host: `/api/` to the API, the rest to the site. The cluster's ingress controller is the NGINX Inc. one (`nginx.org/` annotations, one Ingress per host), with cert-manager issuer `letsencrypt-prod`. PostgreSQL is a DigitalOcean managed database; its URL comes from the Secret `legio-api`. The `publish` and `deploy` CI jobs run on `main` only when the repository variable `DEPLOY_ENABLED` is `true`. See `deploy/README.md`.
+- **Metrics**: Prometheus metrics on a separate listener (`METRICS_ADDR`, default `:9090`), never on the public port; scraped through a ServiceMonitor, with a Grafana dashboard in the chart. Labels must stay fixed, small sets: never a visitor's input, a raw path or anything identifying a person.
 
 ## Public landing page (`apps/site`)
 
@@ -94,7 +95,7 @@ api/              OpenAPI spec
 migrations/       SQL migrations
 vision/           Python vision worker (ingest, sync, track, pose, identify, fuse, actions, metrics)
 schemas/          JSON schemas for vision stage outputs
-deploy/           Kubernetes manifests (Kustomize)
+deploy/           Helm chart (deploy/helm/legio) and CI access manifest
 scripts/          Development scripts
 apps/site/        Public Legio landing page (Astro, static)
 apps/web/         React web app (logged-in)

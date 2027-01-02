@@ -1,0 +1,73 @@
+# Values for the Legio chart. Two are required on every install:
+#   host       the public domain
+#   image.tag  the image tag to run (CI passes the commit SHA)
+
+# Public domain the site answers on, e.g. legio.md. Its DNS A record must
+# point at the ingress controller's load balancer.
+host: ""
+# Further names served by the same site and certificate, e.g. [www.legio.md].
+extraHosts: []
+
+image:
+  # Images are <registry>/<api.image>:<tag> and <registry>/<site.image>:<tag>.
+  registry: docker.io/muraduiurie
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Needed only while the Docker Hub repositories are private, e.g.
+# [{name: dockerhub}].
+imagePullSecrets: []
+
+api:
+  image: legio-api
+  replicas: 2
+  # A Secret in the release namespace, created outside this chart, holding at
+  # least DATABASE_URL. Every key in it becomes an environment variable.
+  existingSecret: legio-api
+  # Club this deployment serves (clubs.slug in the database).
+  clubSlug: legio
+  # Rate limiting reads the visitor's address from X-Forwarded-For. Correct
+  # behind the NGINX ingress controller; turn off if exposed any other way.
+  trustForwardedFor: true
+  resources:
+    requests:
+      cpu: 25m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+
+# Database migrations run as a Job before every install and upgrade.
+migrations:
+  enabled: true
+
+site:
+  image: legio-site
+  replicas: 2
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 96Mi
+
+ingress:
+  enabled: true
+  # The cluster runs the NGINX Inc. controller (nginx.org), class "nginx".
+  className: nginx
+  # cert-manager ClusterIssuer that issues the certificate.
+  clusterIssuer: letsencrypt-prod
+  # Extra annotations; for this controller they use the nginx.org/ prefix.
+  annotations: {}
+
+metrics:
+  # ServiceMonitor for the Prometheus operator (kube-prometheus-stack).
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    # Extra labels, if the Prometheus instance selects monitors by label.
+    labels: {}
+  # Grafana dashboard, picked up by the Grafana sidecar through its label.
+  dashboard:
+    enabled: true
+    labels:
+      grafana_dashboard: "1"

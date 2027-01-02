@@ -1,0 +1,68 @@
+# Access for the GitHub Actions deploy job: a service account that can manage
+# the Legio release in the legio namespace and nothing outside it.
+#
+# Apply once, as a cluster admin:
+#   kubectl apply -f deploy/ci-access.yaml
+# Then build its kubeconfig with scripts/ci-kubeconfig.sh and store the output
+# as the GitHub secret KUBE_CONFIG.
+#
+# Helm keeps its release records in Secrets, so this account can read the
+# Secrets of the legio namespace, the database URL included.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: legio-deployer
+  namespace: legio
+---
+# A long-lived token for the account. Delete this Secret to revoke it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: legio-deployer-token
+  namespace: legio
+  annotations:
+    kubernetes.io/service-account.name: legio-deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: legio-deployer
+  namespace: legio
+rules:
+  - apiGroups: [""]
+    resources: [secrets, configmaps, services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [monitoring.coreos.com]
+    resources: [servicemonitors]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Read-only, so Helm can wait for the rollout and show why one failed.
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: legio-deployer
+  namespace: legio
+subjects:
+  - kind: ServiceAccount
+    name: legio-deployer
+    namespace: legio
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: legio-deployer

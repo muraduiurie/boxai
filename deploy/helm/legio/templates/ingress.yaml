@@ -1,0 +1,47 @@
+{{- if .Values.ingress.enabled }}
+{{- $hosts := prepend .Values.extraHosts (required "host is required (the public domain, e.g. legio.md)" .Values.host) }}
+# One host, two backends: /api goes to the API, everything else to the site,
+# so the page calls its API on the same origin and needs no CORS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "legio.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+    # The NGINX Inc. controller accepts one Ingress per host, so cert-manager
+    # must add its challenge path to this Ingress instead of creating another.
+    acme.cert-manager.io/http01-edit-in-place: "true"
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        {{- range $hosts }}
+        - {{ . | quote }}
+        {{- end }}
+      secretName: {{ .Release.Name }}-tls
+  rules:
+    {{- range $hosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}-api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}-site
+                port:
+                  name: http
+    {{- end }}
+{{- end }}

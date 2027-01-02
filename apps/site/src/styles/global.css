@@ -763,27 +763,6 @@ a {
   gap: 40px;
 }
 
-.details h3 {
-  margin-bottom: 12px;
-  font-size: 0.875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--brass);
-}
-
-.details .notes {
-  margin-top: 0;
-}
-
-.details .notes li {
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-.details p {
-  color: var(--muted-on-ink);
-}
-
 .alert {
   position: relative;
   background: var(--ivory);

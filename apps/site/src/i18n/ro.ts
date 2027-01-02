@@ -30,7 +30,7 @@ export const ro = {
     ],
     dare: "Nu e pentru oricine. E pentru cei care vor să afle cât pot duce.",
   },
-  sectionLabels: { firstSession: "Prima ședință", path: "Drumul", details: "Practic", faq: "Întrebări" },
+  sectionLabels: { firstSession: "Prima ședință", path: "Drumul", details: "Deschiderea", faq: "Întrebări" },
   firstSession: {
     title: "Prima ședință: aflăm ce luptător ești",
     steps: [
@@ -61,10 +61,8 @@ export const ro = {
     note: "La fiecare etapă ai programul tău și feedbackul antrenorului. [Etapele și criteriile de trecere — de confirmat cu antrenorul.]",
   },
   details: {
-    title: "Detalii practice",
-    undecidedTitle: "Ce nu este încă stabilit",
-    undecided: ["Adresa sălii", "Data deschiderii și orarul"],
-    undecidedNote: "Te anunțăm când le știm. Fii printre primii care intră.",
+    title: "Fii printre primii",
+    lead: "Lasă un număr sau un email. Te anunțăm în ziua în care se deschid înscrierile, înaintea tuturor.",
   },
   form: {
     title: "Anunță-mă la deschidere",

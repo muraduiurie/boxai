@@ -31,6 +31,8 @@ type Options struct {
 	Log     *slog.Logger
 	// PublicLimiter throttles the unauthenticated write endpoints. Nil disables it.
 	PublicLimiter *IPLimiter
+	// Metrics records request and landing page counters. Nil disables it.
+	Metrics *Metrics
 }
 
 // Server implements the generated strict server interface.
@@ -40,13 +42,14 @@ type Server struct {
 	landing Landing
 	log     *slog.Logger
 	limiter *IPLimiter
+	metrics *Metrics
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
 
 // New builds the API implementation.
 func New(o Options) *Server {
-	return &Server{version: o.Version, db: o.DB, landing: o.Landing, log: o.Log, limiter: o.PublicLimiter}
+	return &Server{version: o.Version, db: o.DB, landing: o.Landing, log: o.Log, limiter: o.PublicLimiter, metrics: o.Metrics}
 }
 
 // Handler returns the root HTTP handler: the versioned API plus a bare
@@ -93,8 +96,10 @@ func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (a
 func (s *Server) CreateOpeningAlert(ctx context.Context, req api.CreateOpeningAlertRequestObject) (api.CreateOpeningAlertResponseObject, error) {
 	invalidContact := api.CreateOpeningAlert422JSONResponse{Code: api.InvalidContact, Message: "Send a phone number or an email address, and a supported locale."}
 	if req.Body == nil || !req.Body.Locale.Valid() {
+		s.metrics.countAlertRequest("none", "unknown", "invalid")
 		return invalidContact, nil
 	}
+	locale := string(req.Body.Locale)
 	var contact landing.Contact
 	if req.Body.Phone != nil {
 		contact.Phone = *req.Body.Phone
@@ -106,17 +111,32 @@ func (s *Server) CreateOpeningAlert(ctx context.Context, req api.CreateOpeningAl
 	if req.Body.Source != nil {
 		source = *req.Body.Source
 	}
-	err := s.landing.RegisterOpeningAlert(ctx, contact, string(req.Body.Locale), source)
+	// Which field was sent, not what it contained.
+	channel := "none"
+	switch {
+	case contact.Phone != "" && contact.Email != "":
+		channel = "both"
+	case contact.Phone != "":
+		channel = "sms"
+	case contact.Email != "":
+		channel = "email"
+	}
+	err := s.landing.RegisterOpeningAlert(ctx, contact, locale, source)
 	switch {
 	case errors.Is(err, landing.ErrInvalidPhone):
+		s.metrics.countAlertRequest(channel, locale, "invalid")
 		return api.CreateOpeningAlert422JSONResponse{Code: api.InvalidPhone, Message: "The phone number is not valid."}, nil
 	case errors.Is(err, landing.ErrInvalidEmail):
+		s.metrics.countAlertRequest(channel, locale, "invalid")
 		return api.CreateOpeningAlert422JSONResponse{Code: api.InvalidEmail, Message: "The email address is not valid."}, nil
 	case errors.Is(err, landing.ErrInvalidContact):
+		s.metrics.countAlertRequest(channel, locale, "invalid")
 		return invalidContact, nil
 	case err != nil:
+		s.metrics.countAlertRequest(channel, locale, "error")
 		return nil, err
 	}
+	s.metrics.countAlertRequest(channel, locale, "registered")
 	return api.CreateOpeningAlert200JSONResponse{Status: api.Registered}, nil
 }
 
@@ -134,6 +154,8 @@ func (s *Server) RecordLandingEvent(ctx context.Context, req api.RecordLandingEv
 	if err := s.landing.RecordEvent(ctx, string(b.Event), string(b.Locale), string(b.Release), source); err != nil {
 		s.log.WarnContext(ctx, "landing event not recorded", "error", err)
 	}
+	// Counted even if the database write failed: the visit still happened.
+	s.metrics.countLandingEvent(string(b.Event), string(b.Locale), string(b.Release))
 	return api.RecordLandingEvent204Response{}, nil
 }
 
@@ -177,6 +199,8 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		if r.URL.Path == "/healthz" {
 			return
 		}
+		// r.Pattern is the matched route (set by the mux), never the raw path.
+		s.metrics.observeRequest(r.Pattern, r.Method, rec.status, time.Since(start))
 		s.log.InfoContext(r.Context(), "request",
 			"method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "duration_ms", time.Since(start).Milliseconds())

@@ -12,6 +12,9 @@ import (
 type Config struct {
 	// HTTPAddr is the address the API listens on.
 	HTTPAddr string
+	// MetricsAddr is the address the Prometheus metrics listen on, separate
+	// from the public API port. "off" disables the metrics listener.
+	MetricsAddr string
 	// DatabaseURL is the PostgreSQL connection string.
 	DatabaseURL string
 	// ShutdownTimeout bounds graceful shutdown.
@@ -27,6 +30,7 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddr:        getenv("HTTP_ADDR", ":8080"),
+		MetricsAddr:     getenv("METRICS_ADDR", ":9090"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		ShutdownTimeout: 15 * time.Second,
 		ClubSlug:        getenv("CLUB_SLUG", "legio"),

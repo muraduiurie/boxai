@@ -131,11 +131,7 @@ const ticker = [...t.marquee, ...t.marquee, ...t.marquee, ...t.marquee];
       <div>
         <p class="section__label"><span>04</span> {t.sectionLabels.details}</p>
         <h2 id="details-title">{t.details.title}</h2>
-        <h3>{t.details.undecidedTitle}</h3>
-        <ul class="notes">
-          {t.details.undecided.map((d) => <li>{d}</li>)}
-        </ul>
-        <p>{t.details.undecidedNote}</p>
+        <p class="section__lead">{t.details.lead}</p>
       </div>
       <AlertForm locale={locale} />
     </div>

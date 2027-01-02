@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the older run. Runs on main are
+# never cancelled, because they deploy.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   go:
@@ -62,11 +64,84 @@ jobs:
       - run: ruff format --check vision
       - run: pytest vision
 
+  # Builds both images and renders the chart on every change, without pushing.
   image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build API image
-        run: docker build --build-arg VERSION=${{ github.sha }} -t sparmetric-api:${{ github.sha }} .
-      - name: Render staging manifests
-        run: kubectl kustomize deploy/k8s/overlays/staging > /dev/null
+        run: docker build --build-arg VERSION=${{ github.sha }} -t legio-api:${{ github.sha }} .
+      - name: Build site image
+        run: docker build -f apps/site/Dockerfile -t legio-site:${{ github.sha }} .
+      - name: Lint and render the Helm chart
+        run: |
+          helm lint deploy/helm/legio --set host=legio.example --set image.tag=${{ github.sha }}
+          helm template legio deploy/helm/legio --namespace legio \
+            --set host=legio.example --set image.tag=${{ github.sha }} > /dev/null
+
+  # Publishes the images and deploys them, after every check has passed, for
+  # pushes to main only. Off until the repository variable DEPLOY_ENABLED is
+  # "true"; see deploy/README.md for the variables and secrets it needs.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    needs: [go, web, vision, image]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          build-args: VERSION=${{ github.sha }}
+          tags: |
+            docker.io/${{ vars.DOCKERHUB_USERNAME }}/legio-api:${{ github.sha }}
+            docker.io/${{ vars.DOCKERHUB_USERNAME }}/legio-api:latest
+      - name: Build and push the site image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/site/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            SITE_URL=https://${{ vars.SITE_HOST }}
+            PUBLIC_SITE_PUBLISHED=${{ vars.SITE_PUBLISHED || 'false' }}
+          tags: |
+            docker.io/${{ vars.DOCKERHUB_USERNAME }}/legio-site:${{ github.sha }}
+            docker.io/${{ vars.DOCKERHUB_USERNAME }}/legio-site:latest
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-legio
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the cluster credentials
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/kubeconfig"
+          printf '%s' "$KUBE_CONFIG" > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+      # Migrations run first as a chart hook. --atomic rolls the release back
+      # if the migration or the rollout fails.
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install legio deploy/helm/legio \
+            --namespace legio \
+            --set host=${{ vars.SITE_HOST }} \
+            --set image.registry=docker.io/${{ vars.DOCKERHUB_USERNAME }} \
+            --set image.tag=${{ github.sha }} \
+            --atomic --wait --timeout 5m
+      - name: Remove the cluster credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig"

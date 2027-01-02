@@ -1,0 +1,43 @@
+{{- if .Values.migrations.enabled }}
+# Applies pending database migrations before the new version is rolled out.
+# If it fails, the install or upgrade stops and the running version stays.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels:
+    {{- include "legio.labels" . | nindent 4 }}
+    app.kubernetes.io/name: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      {{- include "legio.pullSecrets" . | nindent 6 }}
+      {{- include "legio.podSecurity" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "legio.image" (dict "root" . "name" .Values.api.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/usr/local/bin/migrate"]
+          envFrom:
+            - secretRef:
+                name: {{ .Values.api.existingSecret }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          {{- include "legio.containerSecurity" . | nindent 10 }}
+{{- end }}
