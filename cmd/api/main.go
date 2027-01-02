@@ -14,6 +14,7 @@ import (
 	"github.com/muraduiurie/boxai/internal/config"
 	"github.com/muraduiurie/boxai/internal/db"
 	"github.com/muraduiurie/boxai/internal/httpserver"
+	"github.com/muraduiurie/boxai/internal/landing"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -42,13 +43,34 @@ func run(log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	metrics := httpserver.NewMetrics()
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.New(version, pool, log).Handler(),
+		Addr: cfg.HTTPAddr,
+		Handler: httpserver.New(httpserver.Options{
+			Version: version,
+			DB:      pool,
+			Landing: landing.NewService(landing.NewPostgresStore(pool), cfg.ClubSlug),
+			Log:     log,
+			// Public forms: 10 requests per minute per client, bursts of 10.
+			PublicLimiter: httpserver.NewIPLimiter(10, 10, cfg.TrustForwardedFor),
+			Metrics:       metrics,
+		}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
+	// Metrics have their own listener so they are never reachable through the
+	// public ingress, which only routes to the API port.
+	var metricsSrv *http.Server
+	if cfg.MetricsAddr != "off" {
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", metrics.Handler())
+		metricsSrv = &http.Server{Addr: cfg.MetricsAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			log.Info("metrics listening", "addr", cfg.MetricsAddr)
+			errc <- metricsSrv.ListenAndServe()
+		}()
+	}
 	go func() {
 		log.Info("api listening", "addr", cfg.HTTPAddr, "version", version)
 		errc <- srv.ListenAndServe()
@@ -66,5 +88,8 @@ func run(log *slog.Logger) error {
 	log.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
+	if metricsSrv != nil {
+		_ = metricsSrv.Shutdown(shutdownCtx)
+	}
 	return srv.Shutdown(shutdownCtx)
 }

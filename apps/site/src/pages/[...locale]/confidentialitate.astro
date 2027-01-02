@@ -1,0 +1,36 @@
+---
+import { copyFor, localePrefix, localeStaticPaths, type Locale } from "../../i18n";
+import Base from "../../layouts/Base.astro";
+
+export const getStaticPaths = localeStaticPaths;
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copyFor(locale);
+const p = t.privacy;
+---
+
+<Base
+  locale={locale}
+  title={p.meta.title}
+  description={p.meta.description}
+  path={`${p.slug}/`}
+  actionHref={`${localePrefix(locale)}#anunt`}
+>
+  <article class="section">
+    <div class="container container--narrow prose">
+      <h1>{p.title}</h1>
+      {
+        p.sections.map((s) => (
+          <section>
+            <h2>{s.title}</h2>
+            {s.body.map((line) => <p>{line}</p>)}
+          </section>
+        ))
+      }
+      <p><a href={localePrefix(locale)}>{p.back}</a></p>
+    </div>
+  </article>
+</Base>

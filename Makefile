@@ -1,4 +1,4 @@
-.PHONY: dev up down migrate api web generate check-generated test lint vision-setup build
+.PHONY: dev up down migrate api web site generate check-generated test lint vision-setup build
 
 VISION_PY := vision/.venv/bin/python
 
@@ -22,6 +22,10 @@ api:
 
 web:
 	npm run dev --workspace @sparmetric/web
+
+## site: the public Legio landing page on :4321 (needs the API running for the form)
+site:
+	npm run dev --workspace @sparmetric/site
 
 ## generate: regenerate Go server stubs and the TypeScript client from api/openapi.yaml
 generate:
@@ -54,3 +58,4 @@ build:
 	go build -o bin/api ./cmd/api
 	go build -o bin/migrate ./cmd/migrate
 	npm run build --workspace @sparmetric/web
+	npm run build --workspace @sparmetric/site

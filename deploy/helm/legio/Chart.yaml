@@ -1,0 +1,8 @@
+apiVersion: v2
+name: legio
+description: The Legio club platform - the public landing site and the API behind it.
+type: application
+# Chart version: bump when the templates change.
+version: 0.1.0
+# Informational; the image tag that is deployed is set with image.tag.
+appVersion: "0.1.0"

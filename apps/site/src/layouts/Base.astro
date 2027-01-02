@@ -1,0 +1,120 @@
+---
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/oswald/wght.css";
+import "../styles/global.css";
+import { RU_ENABLED, SITE_PUBLISHED } from "../config";
+import { copyFor, DEFAULT_LOCALE, enabledLocales, localePrefix, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  /** Path of this page below the locale prefix, e.g. "" or "confidentialitate/". */
+  path: string;
+  /** In-page target of the header action, or undefined to link to the home page form. */
+  actionHref: string;
+}
+
+const { locale, title, description, path, actionHref } = Astro.props;
+const t = copyFor(locale);
+const canonical = new URL(localePrefix(locale) + path, Astro.site).href;
+// Romanian pages send Russian-language browsers to the Russian page, unless
+// the visitor has already picked a language with the switch.
+const detectLanguage = RU_ENABLED && locale === DEFAULT_LOCALE;
+const ruTarget = localePrefix("ru") + path;
+---
+
+<!doctype html>
+<html lang={t.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#151718" />
+    {!SITE_PUBLISHED && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonical} />
+    {
+      RU_ENABLED &&
+        enabledLocales().map((l) => (
+          <link rel="alternate" hreflang={l} href={new URL(localePrefix(l) + path, Astro.site).href} />
+        ))
+    }
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {
+      detectLanguage && (
+        <script is:inline define:vars={{ ruTarget }}>
+          try {
+            var saved = localStorage.getItem("legio.lang");
+            var browser = (navigator.language || "").toLowerCase();
+            if (saved ? saved === "ru" : browser.indexOf("ru") === 0) {
+              location.replace(ruTarget + location.search + location.hash);
+            }
+          } catch (e) {}
+        </script>
+      )
+    }
+  </head>
+  <body data-locale={locale}>
+    <a class="skip-link" href="#main">{t.skipLink}</a>
+    {!SITE_PUBLISHED && <p class="draft-banner">{t.draftBanner}</p>}
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="logo" href={localePrefix(locale)} aria-label={t.nav.home}>
+          <img src="/media/logo.png" alt="" width="142" height="96" />
+          <span>LEGIO</span>
+        </a>
+        <div class="site-header__actions">
+          {
+            RU_ENABLED && (
+              <nav class="lang-switch" aria-label={t.nav.language}>
+                {enabledLocales().map((l) => (
+                  <a
+                    href={localePrefix(l) + path}
+                    lang={l}
+                    hreflang={l}
+                    aria-current={l === locale ? "true" : undefined}
+                    data-lang-link
+                  >
+                    {l.toUpperCase()}
+                  </a>
+                ))}
+              </nav>
+            )
+          }
+          <a class="header-action" href={actionHref} data-form-link>{t.nav.action}</a>
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <div>
+          <h2 class="site-footer__title">{t.footer.contactTitle}</h2>
+          <p>{t.footer.contact}</p>
+        </div>
+        <p><a href={`${localePrefix(locale)}${t.privacy.slug}/`}>{t.footer.privacy}</a></p>
+        <p class="site-footer__rights">© {new Date().getFullYear()} {t.footer.rights}</p>
+      </div>
+    </footer>
+    <slot name="after" />
+    {
+      RU_ENABLED && (
+        <script is:inline>
+          // The language switch remembers the choice and keeps the current section.
+          document.querySelectorAll("a[data-lang-link]").forEach(function (link) {
+            link.addEventListener("click", function () {
+              try {
+                localStorage.setItem("legio.lang", link.getAttribute("lang"));
+              } catch (e) {}
+              if (location.hash) link.hash = location.hash;
+            });
+          });
+        </script>
+      )
+    }
+  </body>
+</html>

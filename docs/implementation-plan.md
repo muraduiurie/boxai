@@ -20,6 +20,17 @@ Each phase ends with an exit check. Do not start the next phase of a track until
 
 **Exit:** `docker compose up` plus one command starts API and web; web calls the health endpoint through the generated client; CI is green.
 
+### AL. Public landing page
+Spec: `LEGIO-Landing-Page-Handover.pdf`. Independent of the other phases except where noted.
+
+- **AL1 Prelaunch page — built, not published.** Static Legio site in `apps/site`, Romanian and Russian (Russian still a draft to review) with a header switch, the owner's promo video and logo, a form that takes a phone number or an email address backed by `opening_alerts`, anonymous view counter, privacy notice.
+- **Before publishing AL1:** owner and coach approve the offer and copy; replace every bracketed placeholder (path stages, contact, deletion period, data controller); native review of Russian; choose domain and hosting for the static site; the five-person mobile acceptance test and device QA from the handover (iOS Safari, Android Chrome, VoiceOver, TalkBack).
+- **AL2 Opening message.** Choose an SMS provider when the opening date is known, and send the emails through the `Mailer`; send-once job using `notified_at`; deletion job for numbers and addresses after the stated period; admin view or export of requests.
+- **AL3 Live booking page.** After A3: first-session time picker for guests (first name and phone, no account), atomic capacity check, idempotent request ID, confirmation with reference, calendar export, private cancellation link, SMS confirmation. Funnel events `slot_selected` → `booking_confirmed` → `attended` → `membership_paid`.
+- **AL4 Fight Nights page.** Separate page for event traffic, linked below the FAQ once an event is confirmed.
+
+**Exit (AL1):** form saves a normalised number once per visitor, shows success only after the server confirms, and invalid, duplicate, double-tap and server-failure cases behave as the handover specifies.
+
 ### A1. Accounts, roles and privacy foundation
 - Clerk on web; Go middleware verifying Clerk session tokens.
 - Clerk webhook endpoint (signature-verified) syncing users into `members`.

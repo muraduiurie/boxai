@@ -1,0 +1,22 @@
+{
+  "name": "@sparmetric/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/oswald": "^6.0.2",
+    "@sparmetric/api-client": "*",
+    "astro": "^7.5.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
+}

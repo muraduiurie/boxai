@@ -32,6 +32,30 @@ func (e CheckStatus) Valid() bool {
 	}
 }
 
+// Defines values for ErrorCode.
+const (
+	InvalidContact ErrorCode = "invalid_contact"
+	InvalidEmail   ErrorCode = "invalid_email"
+	InvalidPhone   ErrorCode = "invalid_phone"
+	RateLimited    ErrorCode = "rate_limited"
+)
+
+// Valid indicates whether the value is a known member of the ErrorCode enum.
+func (e ErrorCode) Valid() bool {
+	switch e {
+	case InvalidContact:
+		return true
+	case InvalidEmail:
+		return true
+	case InvalidPhone:
+		return true
+	case RateLimited:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusDegraded HealthStatus = "degraded"
@@ -50,8 +74,83 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LandingEventEvent.
+const (
+	LandingView LandingEventEvent = "landing_view"
+)
+
+// Valid indicates whether the value is a known member of the LandingEventEvent enum.
+func (e LandingEventEvent) Valid() bool {
+	switch e {
+	case LandingView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LandingEventRelease.
+const (
+	Live      LandingEventRelease = "live"
+	Prelaunch LandingEventRelease = "prelaunch"
+)
+
+// Valid indicates whether the value is a known member of the LandingEventRelease enum.
+func (e LandingEventRelease) Valid() bool {
+	switch e {
+	case Live:
+		return true
+	case Prelaunch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Locale.
+const (
+	Ro Locale = "ro"
+	Ru Locale = "ru"
+)
+
+// Valid indicates whether the value is a known member of the Locale enum.
+func (e Locale) Valid() bool {
+	switch e {
+	case Ro:
+		return true
+	case Ru:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpeningAlertStatus.
+const (
+	Registered OpeningAlertStatus = "registered"
+)
+
+// Valid indicates whether the value is a known member of the OpeningAlertStatus enum.
+func (e OpeningAlertStatus) Valid() bool {
+	switch e {
+	case Registered:
+		return true
+	default:
+		return false
+	}
+}
+
 // CheckStatus defines model for CheckStatus.
 type CheckStatus string
+
+// Error defines model for Error.
+type Error struct {
+	Code    ErrorCode `json:"code"`
+	Message string    `json:"message"`
+}
+
+// ErrorCode defines model for Error.Code.
+type ErrorCode string
 
 // Health defines model for Health.
 type Health struct {
@@ -67,11 +166,61 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// LandingEvent defines model for LandingEvent.
+type LandingEvent struct {
+	Event   LandingEventEvent   `json:"event"`
+	Locale  Locale              `json:"locale"`
+	Release LandingEventRelease `json:"release"`
+	Source  *string             `json:"source,omitempty"`
+}
+
+// LandingEventEvent defines model for LandingEvent.Event.
+type LandingEventEvent string
+
+// LandingEventRelease defines model for LandingEvent.Release.
+type LandingEventRelease string
+
+// Locale defines model for Locale.
+type Locale string
+
+// OpeningAlert defines model for OpeningAlert.
+type OpeningAlert struct {
+	Status OpeningAlertStatus `json:"status"`
+}
+
+// OpeningAlertStatus defines model for OpeningAlert.Status.
+type OpeningAlertStatus string
+
+// OpeningAlertRequest defines model for OpeningAlertRequest.
+type OpeningAlertRequest struct {
+	// Email Email address as typed. Send this or `phone`, not both.
+	Email  *string `json:"email,omitempty"`
+	Locale Locale  `json:"locale"`
+
+	// Phone Phone number as typed; spaces and international formats are accepted. Send this or `email`, not both.
+	Phone *string `json:"phone,omitempty"`
+
+	// Source Acquisition source (e.g. utm_source), if any.
+	Source *string `json:"source,omitempty"`
+}
+
+// RecordLandingEventJSONRequestBody defines body for RecordLandingEvent for application/json ContentType.
+type RecordLandingEventJSONRequestBody = LandingEvent
+
+// CreateOpeningAlertJSONRequestBody defines body for CreateOpeningAlert for application/json ContentType.
+type CreateOpeningAlertJSONRequestBody = OpeningAlertRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Service health and dependency status
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// RecordLandingEvent Record an anonymous landing page event
+	// (POST /landing-events)
+	RecordLandingEvent(w http.ResponseWriter, r *http.Request)
+	// CreateOpeningAlert Ask for one message when sign-ups open
+	// (POST /opening-alerts)
+	CreateOpeningAlert(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -88,6 +237,34 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordLandingEvent operation middleware
+func (siw *ServerInterfaceWrapper) RecordLandingEvent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordLandingEvent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOpeningAlert operation middleware
+func (siw *ServerInterfaceWrapper) CreateOpeningAlert(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOpeningAlert(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -218,6 +395,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/opening-alerts", wrapper.CreateOpeningAlert)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/landing-events", wrapper.RecordLandingEvent)
 
 	return m
 }
@@ -257,11 +436,97 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type RecordLandingEventRequestObject struct {
+	Body *RecordLandingEventJSONRequestBody
+}
+
+type RecordLandingEventResponseObject interface {
+	VisitRecordLandingEventResponse(w http.ResponseWriter) error
+}
+
+type RecordLandingEvent204Response struct {
+}
+
+func (response RecordLandingEvent204Response) VisitRecordLandingEventResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RecordLandingEvent429JSONResponse Error
+
+func (response RecordLandingEvent429JSONResponse) VisitRecordLandingEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningAlertRequestObject struct {
+	Body *CreateOpeningAlertJSONRequestBody
+}
+
+type CreateOpeningAlertResponseObject interface {
+	VisitCreateOpeningAlertResponse(w http.ResponseWriter) error
+}
+
+type CreateOpeningAlert200JSONResponse OpeningAlert
+
+func (response CreateOpeningAlert200JSONResponse) VisitCreateOpeningAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningAlert422JSONResponse Error
+
+func (response CreateOpeningAlert422JSONResponse) VisitCreateOpeningAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningAlert429JSONResponse Error
+
+func (response CreateOpeningAlert429JSONResponse) VisitCreateOpeningAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Service health and dependency status
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// RecordLandingEvent Record an anonymous landing page event
+	// (POST /landing-events)
+	RecordLandingEvent(ctx context.Context, request RecordLandingEventRequestObject) (RecordLandingEventResponseObject, error)
+	// CreateOpeningAlert Ask for one message when sign-ups open
+	// (POST /opening-alerts)
+	CreateOpeningAlert(ctx context.Context, request CreateOpeningAlertRequestObject) (CreateOpeningAlertResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -323,6 +588,68 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordLandingEvent operation middleware
+func (sh *strictHandler) RecordLandingEvent(w http.ResponseWriter, r *http.Request) {
+	var request RecordLandingEventRequestObject
+
+	var body RecordLandingEventJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordLandingEvent(ctx, request.(RecordLandingEventRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordLandingEvent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordLandingEventResponseObject); ok {
+		if err := validResponse.VisitRecordLandingEventResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOpeningAlert operation middleware
+func (sh *strictHandler) CreateOpeningAlert(w http.ResponseWriter, r *http.Request) {
+	var request CreateOpeningAlertRequestObject
+
+	var body CreateOpeningAlertJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateOpeningAlert(ctx, request.(CreateOpeningAlertRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOpeningAlert")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOpeningAlertResponseObject); ok {
+		if err := validResponse.VisitCreateOpeningAlertResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,92 @@
+---
+import { RELEASE } from "../config";
+import { copyFor, localePrefix, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copyFor(locale);
+const f = t.form;
+---
+
+<section class="alert" id="anunt" aria-labelledby="anunt-title">
+  <h3 id="anunt-title" tabindex="-1">{f.title}</h3>
+  <form
+    id="alert-form"
+    novalidate
+    data-locale={locale}
+    data-release={RELEASE}
+    data-msg-rate-limited={f.rateLimited}
+    data-label-submit={f.submit}
+    data-label-sending={f.sending}
+  >
+    <fieldset class="channel">
+      <legend>{f.channelLegend}</legend>
+      <label class="channel__option">
+        <input type="radio" name="channel" value="phone" checked />
+        <span>{f.channels.sms}</span>
+      </label>
+      <label class="channel__option">
+        <input type="radio" name="channel" value="email" />
+        <span>{f.channels.email}</span>
+      </label>
+    </fieldset>
+
+    <div
+      class="field"
+      data-channel="phone"
+      data-msg-invalid={f.phone.invalid}
+      data-msg-saved={f.phone.saved}
+      data-msg-failed={f.phone.failed}
+    >
+      <label for="phone">{f.phone.label}</label>
+      <p class="field__hint" id="phone-hint">{f.phone.hint}</p>
+      <input
+        id="phone"
+        name="phone"
+        type="tel"
+        inputmode="tel"
+        autocomplete="tel"
+        value="+373 "
+        maxlength="32"
+        aria-describedby="phone-hint phone-example contact-no-spam"
+      />
+      <p class="field__example" id="phone-example">{f.phone.example}</p>
+      <p class="field__error" id="phone-error" hidden></p>
+    </div>
+
+    <div
+      class="field"
+      data-channel="email"
+      data-msg-invalid={f.email.invalid}
+      data-msg-saved={f.email.saved}
+      data-msg-failed={f.email.failed}
+      hidden
+    >
+      <label for="email">{f.email.label}</label>
+      <p class="field__hint" id="email-hint">{f.email.hint}</p>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        inputmode="email"
+        autocomplete="email"
+        autocapitalize="none"
+        spellcheck="false"
+        maxlength="254"
+        aria-describedby="email-hint email-example contact-no-spam"
+      />
+      <p class="field__example" id="email-example">{f.email.example}</p>
+      <p class="field__error" id="email-error" hidden></p>
+    </div>
+
+    <p class="field__no-spam" id="contact-no-spam">{f.noSpam}</p>
+    <button type="submit" class="button">{f.submit}</button>
+    <p class="alert__privacy">
+      <a href={`${localePrefix(locale)}${t.privacy.slug}/`}>{f.privacy}</a>
+    </p>
+  </form>
+  <p class="alert__status" id="alert-status" role="status" aria-live="polite" tabindex="-1"></p>
+  <noscript><p class="field__error">{f.noScript}</p></noscript>
+</section>

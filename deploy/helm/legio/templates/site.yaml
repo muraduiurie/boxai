@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-site
+  labels:
+    {{- include "legio.labels" . | nindent 4 }}
+    app.kubernetes.io/name: site
+spec:
+  replicas: {{ .Values.site.replicas }}
+  selector:
+    matchLabels:
+      {{- include "legio.selector" (dict "root" . "component" "site") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "legio.labels" . | nindent 8 }}
+        app.kubernetes.io/name: site
+    spec:
+      {{- include "legio.pullSecrets" . | nindent 6 }}
+      {{- include "legio.podSecurity" . | nindent 6 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "legio.selector" (dict "root" . "component" "site") | nindent 14 }}
+      containers:
+        - name: site
+          image: {{ include "legio.image" (dict "root" . "name" .Values.site.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.site.resources | nindent 12 }}
+          {{- include "legio.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            # nginx keeps its pid file and temporary files here.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-site
+  labels:
+    {{- include "legio.labels" . | nindent 4 }}
+    app.kubernetes.io/name: site
+spec:
+  selector:
+    {{- include "legio.selector" (dict "root" . "component" "site") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if gt (int .Values.site.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-site
+  labels:
+    {{- include "legio.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "legio.selector" (dict "root" . "component" "site") | nindent 6 }}
+{{- end }}

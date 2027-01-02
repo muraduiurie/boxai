@@ -29,8 +29,8 @@ export function App() {
 
   return (
     <main>
-      <h1>SparMetric</h1>
-      <p className="tagline">Boxing club platform with video-based progress reports.</p>
+      <h1>Legio</h1>
+      <p className="tagline">Boxing club, Chișinău.</p>
       <section aria-live="polite" className="status">
         <h2>System status</h2>
         <StatusRows state={state} />
